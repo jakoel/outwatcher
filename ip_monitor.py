@@ -61,12 +61,11 @@ class IPMonitor(Monitor):
                             'process': process_name
                         }
 
-                        # Check if the remote IP is in the local cache or the database
+                        # Check if the remote IP is in the database
                         if  not self.is_ip_known(connection_data['remote_ip']):
                             # Add unknown IP to the local cache and OSINT queue
                             with self.print_lock:
                                 print(f"Checking IP: {connection_data['remote_ip']}, Process: {process_name}")
-                                #print(self.local_cache)
                             self.local_cache.add(connection_data['remote_ip'])
                             self.osint_queue.put((connection_data['remote_ip'], process_name))
 
