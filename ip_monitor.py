@@ -1,15 +1,32 @@
-from monitor import Monitor
-import psutil
+import ipaddress
 import time
 
-import ipaddress
+import psutil
+
+from monitor import Monitor
 
 class IPMonitor(Monitor):
+    """Monitor established network connections and check IPs against OSINT services.
+
+    This monitor tracks outbound connections to public IP addresses and sends
+    unknown IPs to the OSINT queue for threat intelligence analysis.
+    """
+
     def __init__(self, print_lock, osint_queue, db_lock, db_path, expiration=15):
+        """Initialize the IP Monitor.
+
+        Args:
+            print_lock: Threading lock for synchronized printing
+            osint_queue: Queue for sending IPs to OSINT handler
+            db_lock: Threading lock for database operations
+            db_path: Path to the SQLite database file
+            expiration: Number of days before rechecking IP reputation (default: 15)
+        """
         super().__init__(print_lock, osint_queue, db_lock, db_path, expiration)
         self.create_ip_table()
 
     def create_ip_table(self):
+        """Create the known_ips table in the database if it doesn't exist."""
         create_sql = '''
             CREATE TABLE IF NOT EXISTS known_ips (
                 ip TEXT PRIMARY KEY,
@@ -20,10 +37,18 @@ class IPMonitor(Monitor):
             )
         '''
         self.create_table(create_sql)
-            
+
     def is_ip_known(self, ip):
+        """Check if an IP address is already known in the database and not expired.
+
+        Args:
+            ip: The IP address to check
+
+        Returns:
+            bool: True if IP is known and not expired, False otherwise
+        """
         query_sql = '''
-            SELECT 1 FROM known_ips 
+            SELECT 1 FROM known_ips
             WHERE ip = ? AND last_check > ?
         '''
         return self.is_known(query_sql, ip)
@@ -38,7 +63,12 @@ class IPMonitor(Monitor):
             # If ipaddress throws an error, it means the IP is invalid
             return False
 
-    def run(self):  # Use 'run' method to define the thread's behavior
+    def run(self):
+        """Start IP monitoring thread.
+
+        Continuously monitors established network connections and identifies
+        connections to public IP addresses for OSINT analysis.
+        """
         while not self.stop_event.is_set():
             for conn in psutil.net_connections(kind='inet'):
                 if self.stop_event.is_set():
@@ -74,9 +104,12 @@ class IPMonitor(Monitor):
         self.cleanup()
 
     def stop_monitoring(self):
+        """Request the monitoring thread to stop."""
         super().stop_monitoring()
 
     def cleanup(self):
+        """Clean up resources and close connections."""
         super().cleanup()
-        print("[*] Stopping IP monitoring.")
+        with self.print_lock:
+            print("[*] Stopping IP monitoring.")
 

@@ -1,12 +1,12 @@
+import argparse
 import threading
 import time
-import argparse
 from queue import Queue
-from ip_monitor import IPMonitor
+
 from dns_monitor import DNSMonitor
+from ip_monitor import IPMonitor
+from osint import OSINT, get_api_key
 from process_monitor import ProcessMonitor
-from osint import OSINT
-from osint import get_api_key
 
 # OSINT queue
 osint_queue = Queue()
@@ -20,6 +20,11 @@ process_db_path = 'processes.db'
 print_lock = threading.Lock()
 
 def parse_arguments():
+    """Parse command-line arguments.
+
+    Returns:
+        argparse.Namespace: Parsed command-line arguments
+    """
     parser = argparse.ArgumentParser(description="Processes, Network and DNS Monitoring Tool with OSINT")
 
     # Flags for different monitors
@@ -44,6 +49,10 @@ def parse_arguments():
     return args
 
 def main():
+    """Main entry point for the OutWatcher monitoring tool.
+
+    Initializes and coordinates all monitoring threads and OSINT processing.
+    """
     args = parse_arguments()
 
     # Load the API keys from the specified or default files
@@ -67,7 +76,7 @@ def main():
     process_db_lock = threading.Lock()
     
     if args.ip:
-        ip_monitor = IPMonitor(print_lock=print_lock, osint_queue=osint_queue, db_path=ip_db_path, db_lock=ip_db_lock,expiration=args.expire)
+        ip_monitor = IPMonitor(print_lock=print_lock, osint_queue=osint_queue, db_path=ip_db_path, db_lock=ip_db_lock, expiration=args.expire)
     if args.dns:
         dns_monitor = DNSMonitor(print_lock=print_lock, osint_queue=osint_queue, db_path=domain_db_path, db_lock=domain_db_lock, interface_manual=args.interface_manual, expiration=args.expire)
     if args.process:
@@ -82,7 +91,7 @@ def main():
     if process_monitor:
         process_monitor.start()
         
-    osint_handler = OSINT(print_lock,vt_key, otx_key, domain_db_path, ip_db_path, process_db_path,domain_db_lock, ip_db_lock,process_db_lock)
+    osint_handler = OSINT(print_lock, vt_key, otx_key, domain_db_path, ip_db_path, process_db_path, domain_db_lock, ip_db_lock, process_db_lock)
 
     try:
         while True:
@@ -91,8 +100,9 @@ def main():
                 data = osint_queue.get(timeout=1)
                 osint_handler.check_virus_total(data)
                 #osint_handler.check_otx(data[0])
-            except:
-                pass  # Continue looping if no data is available
+            except Exception as e:
+                # Continue looping if no data is available or on other errors
+                pass
 
             time.sleep(1)
 
