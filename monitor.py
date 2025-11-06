@@ -1,12 +1,28 @@
-from abc import ABC, abstractmethod
-import threading
 import sqlite3
-from datetime import timedelta,datetime
+import threading
+from abc import ABC, abstractmethod
+from datetime import datetime, timedelta
 
 class Monitor(ABC, threading.Thread):
-    def __init__(self, osint_queue, db_lock, db_path, expiration=15):
+    """Abstract base class for all monitoring components.
+
+    This class provides common functionality for monitoring different types of entities
+    (domains, IPs, processes) and integrating with OSINT services.
+    """
+
+    def __init__(self, print_lock, osint_queue, db_lock, db_path, expiration=15):
+        """Initialize the Monitor with shared resources.
+
+        Args:
+            print_lock: Threading lock for synchronized printing
+            osint_queue: Queue for sending entities to OSINT handler
+            db_lock: Threading lock for database operations
+            db_path: Path to the SQLite database file
+            expiration: Number of days before rechecking entity reputation (default: 15)
+        """
         super().__init__()
         self.stop_event = threading.Event()
+        self.print_lock = print_lock
         self.osint_queue = osint_queue
         self.db_lock = db_lock
         self.db_path = db_path
